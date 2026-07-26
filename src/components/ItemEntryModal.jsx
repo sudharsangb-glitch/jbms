@@ -410,10 +410,10 @@ export default function ItemEntryModal({ isOpen, onClose, editingItem, itemIndex
           <button
             type="button"
             onClick={handleSave}
-            className="flex-1 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl font-extrabold text-sm shadow-md flex items-center justify-center gap-1.5"
+            className="flex-1 py-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-xl font-bold text-sm shadow-md shadow-amber-500/20 flex items-center justify-center gap-1.5 transition-transform active:scale-98"
           >
             <Check className="w-4 h-4 stroke-[3]" />
-            Save Item to Bill
+            Save Purchase Item to Bill
           </button>
         </div>
       </div>

@@ -109,12 +109,30 @@ export default function PrintReceiptModal() {
             </div>
 
             {/* Old Gold Trade-In Summary */}
-            {printedInvoice.oldGold?.exchangeValue > 0 && (
-              <div className="flex justify-between text-[11px] font-bold text-amber-900 bg-amber-50 p-2 rounded border border-amber-200">
-                <span>Old Gold Exchange Deduction:</span>
-                <span>- ₹{printedInvoice.oldGold.exchangeValue.toLocaleString('en-IN')}</span>
+            {Array.isArray(printedInvoice.oldGold?.items) && printedInvoice.oldGold.items.length > 0 ? (
+              <div className="text-[11px] font-bold text-amber-900 bg-amber-50 p-2 rounded border border-amber-200 space-y-1">
+                <div className="flex justify-between border-b border-amber-200 pb-1">
+                  <span>TRADE-IN DEDUCTION ({printedInvoice.oldGold.items.length} Items):</span>
+                  <span>- ₹{printedInvoice.totals?.exchangeDeduction?.toLocaleString('en-IN')}</span>
+                </div>
+                {printedInvoice.oldGold.items.map((item, idx) => (
+                  <div key={idx} className="text-[10px] text-amber-950 font-normal flex justify-between">
+                    <span>{idx + 1}. {item.articleName} ({item.metalType} {item.purity}) - Net {item.netWeight}g</span>
+                    <span className="font-bold">- ₹{Number(item.itemTotal || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                ))}
               </div>
-            )}
+            ) : printedInvoice.oldGold?.exchangeValue > 0 ? (
+              <div className="text-[11px] font-bold text-amber-900 bg-amber-50 p-2 rounded border border-amber-200 space-y-0.5">
+                <div className="flex justify-between">
+                  <span>Trade-In Credit ({printedInvoice.oldGold.description || 'Old Gold'}):</span>
+                  <span>- ₹{printedInvoice.oldGold.exchangeValue.toLocaleString('en-IN')}</span>
+                </div>
+                <p className="text-[10px] text-amber-800 font-normal">
+                  {printedInvoice.oldGold.metalPurity} | Net Wt: {printedInvoice.oldGold.netWeight || 0}g @ ₹{printedInvoice.oldGold.buybackRate}/g
+                </p>
+              </div>
+            ) : null}
 
             {/* Totals & Tax */}
             <div className="space-y-1 text-[11px] border-b border-dashed border-slate-400 pb-3">

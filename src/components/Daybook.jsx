@@ -1,168 +1,484 @@
-import React, { useState } from 'react';
-import { useApp } from '../context/AppContext';
-import { 
-  BookOpen, 
-  Search, 
-  Calendar, 
-  Receipt, 
-  Printer, 
-  Share2, 
-  ChevronRight,
+import React, { useState, useEffect } from 'react';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  ActivityIndicator,
+  Platform
+} from 'react-native';
+import {
+  BookOpen,
+  Calendar,
+  Search,
+  RotateCcw,
+  Eye,
+  IndianRupee,
   Wallet,
-  QrCode,
-  AlertCircle,
-  Filter
-} from 'lucide-react';
+  CreditCard,
+  Scale
+} from 'lucide-react-native';
+import { getInvoicesByDate } from '../services/firestoreService';
 
-export default function Daybook() {
-  const { bills, setPrintedInvoice } = useApp();
+const roundMoney = (num) => {
+  const n = Number(num) || 0;
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+};
+
+function formatCurrency(amount, includeSymbol = true) {
+  const rounded = roundMoney(amount);
+  const formattedStr = rounded.toLocaleString('en-IN', {
+    minimumFractionDigits: rounded % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2
+  });
+  return includeSymbol ? `₹${formattedStr}` : formattedStr;
+}
+
+export default function DayBook({ onViewReceipt }) {
+  const todayStr = new Date().toISOString().split('T')[0];
+  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [invoices, setInvoices] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState('ALL'); // 'ALL' | 'PAID' | 'PARTIAL' | 'CREDIT'
+  const [isLoading, setIsLoading] = useState(false);
 
-  const filteredBills = bills.filter((b) => {
-    const matchesSearch = 
-      b.invoiceNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.customer?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.customer?.phone?.includes(searchQuery);
+  const fetchDayBook = async (dateStr) => {
+    setIsLoading(true);
+    try {
+      const data = await getInvoicesByDate(dateStr);
+      setInvoices(data || []);
+    } catch (error) {
+      console.error('Error loading Day Book:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-    const matchesStatus = filterStatus === 'ALL' || b.status === filterStatus;
-    return matchesSearch && matchesStatus;
+  useEffect(() => {
+    fetchDayBook(selectedDate);
+  }, [selectedDate]);
+
+  // Filtered Invoices
+  const filteredInvoices = invoices.filter((inv) => {
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return true;
+    const invNo = (inv.invoiceNo || '').toLowerCase();
+    const custName = (inv.customer?.name || '').toLowerCase();
+    const custPhone = (inv.customer?.phone || '').toLowerCase();
+    return invNo.includes(q) || custName.includes(q) || custPhone.includes(q);
   });
 
-  const totalSales = bills.reduce((sum, b) => sum + (b.totals?.grandTotal || 0), 0);
-  const totalCash = bills.reduce((sum, b) => sum + (b.payments?.cash || 0), 0);
-  const totalUpi = bills.reduce((sum, b) => sum + (b.payments?.upi || 0), 0);
-  const totalCredit = bills.reduce((sum, b) => sum + (b.payments?.credit || 0), 0);
+  // Metric Summary Calculations
+  const grossSalesToday = roundMoney(
+    invoices.reduce((sum, inv) => sum + (Number(inv.totals?.grossTotalInclTax || inv.totals?.netPayableAmount) || 0), 0)
+  );
+
+  const cashInDrawer = roundMoney(
+    invoices.reduce((sum, inv) => sum + (Number(inv.payment?.cashPaid) || 0), 0)
+  );
+
+  const upiCardCollection = roundMoney(
+    invoices.reduce((sum, inv) => sum + (Number(inv.payment?.upiCardPaid) || 0), 0)
+  );
+
+  const oldGoldIntakeGrams = invoices.reduce((sum, inv) => {
+    const ogItems = inv.tradeInItems || [];
+    const itemWeightSum = ogItems.reduce((s, og) => s + (Number(og.netWeight) || 0), 0);
+    return sum + itemWeightSum;
+  }, 0);
 
   return (
-    <div className="p-3 sm:p-4 space-y-4 pb-28 max-w-md md:max-w-4xl mx-auto">
-      {/* Header */}
-      <div className="bg-slate-900 text-white p-4 rounded-2xl border border-amber-500/30 shadow-lg flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-1.5 text-xs text-amber-400 font-bold mb-0.5">
-            <BookOpen className="w-4 h-4" />
-            Digital Daybook Ledger
-          </div>
-          <h2 className="text-lg font-bold">Daily Transaction History</h2>
-        </div>
-        <div className="text-right">
-          <p className="text-[10px] text-slate-400">Today's Ledger</p>
-          <span className="font-extrabold text-amber-400 text-sm">{bills.length} Bills</span>
-        </div>
-      </div>
+    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
+      {/* HEADER CONTROLS BAR (NON-OVERLAPPING RESPONSIVE HEADER) */}
+      <View style={styles.headerCard}>
+        <View style={styles.headerTop}>
+          <View style={styles.headerTextGroup}>
+            <View style={styles.headerIcon}>
+              <BookOpen color="#FFD700" size={18} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.headerTitle} numberOfLines={1}>
+                Day Book & Sales Register
+              </Text>
+              <Text
+                style={styles.headerSub}
+                numberOfLines={1}
+                {...(Platform.OS === 'web' ? { className: 'hidden sm:block text-xs text-slate-500 truncate' } : {})}
+              >
+                Live transaction logs & financial summaries
+              </Text>
+            </View>
+          </View>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-        <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-          <p className="text-slate-400 font-semibold text-[10px]">Total Revenue</p>
-          <p className="font-extrabold text-slate-900 text-base">₹{totalSales.toLocaleString('en-IN')}</p>
-        </div>
-
-        <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-          <p className="text-slate-400 font-semibold text-[10px]">Cash Drawer</p>
-          <p className="font-extrabold text-emerald-600 text-base">₹{totalCash.toLocaleString('en-IN')}</p>
-        </div>
-
-        <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-          <p className="text-slate-400 font-semibold text-[10px]">UPI Direct</p>
-          <p className="font-extrabold text-blue-600 text-base">₹{totalUpi.toLocaleString('en-IN')}</p>
-        </div>
-
-        <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
-          <p className="text-slate-400 font-semibold text-[10px]">Credit Outstanding</p>
-          <p className="font-extrabold text-rose-600 text-base">₹{totalCredit.toLocaleString('en-IN')}</p>
-        </div>
-      </div>
-
-      {/* Search & Filter Bar */}
-      <div className="space-y-2">
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-          <input
-            type="text"
-            placeholder="Search by Bill #, Customer Name, or Phone..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-300 font-semibold text-xs text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-none"
-          />
-        </div>
-
-        <div className="flex gap-1.5 text-xs">
-          {['ALL', 'PAID', 'PARTIAL', 'CREDIT'].map((st) => (
-            <button
-              key={st}
-              onClick={() => setFilterStatus(st)}
-              className={`px-3 py-1 rounded-lg font-bold border transition-colors ${
-                filterStatus === st
-                  ? 'bg-slate-900 text-amber-400 border-slate-900'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-              }`}
+          {/* Refresh Button: Icon-only on mobile (<640px), Full Text on desktop (≥640px) */}
+          <TouchableOpacity
+            style={styles.refreshBtn}
+            onPress={() => fetchDayBook(selectedDate)}
+            {...(Platform.OS === 'web' ? { className: 'shrink-0 self-start' } : {})}
+          >
+            <RotateCcw color="#00897B" size={15} />
+            <Text
+              style={styles.refreshBtnText}
+              {...(Platform.OS === 'web' ? { className: 'hidden sm:inline ml-1' } : {})}
             >
-              {st}
-            </button>
-          ))}
-        </div>
-      </div>
+              Refresh
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-      {/* Daybook Bills List */}
-      <div className="space-y-3">
-        {filteredBills.length === 0 ? (
-          <div className="py-12 text-center bg-white rounded-2xl border border-slate-200">
-            <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-xs font-bold text-slate-600">No invoice records found</p>
-          </div>
+        {/* Date Picker & Search Filter */}
+        <View style={styles.filterRow}>
+          <View style={styles.datePickerWrapper}>
+            <Calendar color="#00897B" size={16} />
+            {Platform.OS === 'web' ? (
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  fontWeight: '600',
+                  fontSize: '13px',
+                  color: '#0B3C36',
+                  outline: 'none',
+                  cursor: 'pointer',
+                  width: '100%',
+                  fontFamily: 'inherit',
+                  marginLeft: '6px'
+                }}
+              />
+            ) : (
+              <TextInput
+                style={styles.dateInput}
+                value={selectedDate}
+                onChangeText={(val) => setSelectedDate(val)}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor="#64748b"
+              />
+            )}
+          </View>
+
+          <View style={styles.searchInputWrapper}>
+            <Search color="#64748b" size={16} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search by Invoice #, Name, or Phone..."
+              placeholderTextColor="#64748b"
+              value={searchQuery}
+              onChangeText={(text) => setSearchQuery(text)}
+            />
+          </View>
+        </View>
+      </View>
+
+      {/* TOP SUMMARY METRIC CARDS */}
+      <View style={styles.metricsGrid}>
+        {/* Metric 1: Gross Sales Today */}
+        <View style={[styles.metricCard, styles.metricGross]}>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>GROSS SALES TODAY</Text>
+            <IndianRupee color="#00897B" size={16} />
+          </View>
+          <Text style={styles.metricValue}>{formatCurrency(grossSalesToday)}</Text>
+          <Text style={styles.metricSub}>{invoices.length} total bill(s) written</Text>
+        </View>
+
+        {/* Metric 2: Cash In Drawer */}
+        <View style={[styles.metricCard, styles.metricCash]}>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>CASH IN DRAWER</Text>
+            <Wallet color="#2E7D32" size={16} />
+          </View>
+          <Text style={styles.metricValue}>{formatCurrency(cashInDrawer)}</Text>
+          <Text style={styles.metricSub}>Physical cash collected</Text>
+        </View>
+
+        {/* Metric 3: UPI / Card Collection */}
+        <View style={[styles.metricCard, styles.metricOnline]}>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>UPI / CARD COLLECTION</Text>
+            <CreditCard color="#00695C" size={16} />
+          </View>
+          <Text style={styles.metricValue}>{formatCurrency(upiCardCollection)}</Text>
+          <Text style={styles.metricSub}>Digital payment settlements</Text>
+        </View>
+
+        {/* Metric 4: Old Gold Intake */}
+        <View style={[styles.metricCard, styles.metricGold]}>
+          <View style={styles.metricHeader}>
+            <Text style={styles.metricLabel}>OLD GOLD INTAKE</Text>
+            <Scale color="#D4AF37" size={16} />
+          </View>
+          <Text style={styles.metricValue}>{oldGoldIntakeGrams.toFixed(2)} g</Text>
+          <Text style={styles.metricSub}>Total trade-in weight received</Text>
+        </View>
+      </View>
+
+      {/* TRANSACTIONS LOG REGISTER (MULTI-TIERED RESPONSIVE CARDS) */}
+      <View style={styles.tableCard}>
+        <View style={styles.tableHeaderRow}>
+          <Text style={styles.tableTitle}>Transactions Register ({filteredInvoices.length})</Text>
+          {isLoading && <ActivityIndicator size="small" color="#00897B" />}
+        </View>
+
+        {filteredInvoices.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyText}>
+              {isLoading ? 'Loading Day Book transactions...' : 'No bills found for the selected date or search query.'}
+            </Text>
+          </View>
         ) : (
-          filteredBills.map((bill) => (
-            <div
-              key={bill.id}
-              className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2 hover:border-amber-300 transition-colors"
-            >
-              <div className="flex items-start justify-between border-b border-slate-100 pb-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-extrabold text-sm text-slate-900">{bill.invoiceNo}</span>
-                    <span className="text-[10px] text-slate-400 font-medium">{bill.time}</span>
-                  </div>
-                  <p className="text-xs font-semibold text-slate-700 mt-0.5">{bill.customer?.name || 'Walk-in Customer'}</p>
-                  <p className="text-[10px] text-slate-400">{bill.customer?.phone} • {bill.customer?.address}</p>
-                </div>
+          <View style={{ gap: 12 }}>
+            {filteredInvoices.map((inv, idx) => {
+              const timeStr = inv.time || (inv.createdAt?.toDate ? inv.createdAt.toDate().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '--:--');
+              const purchaseCount = inv.purchaseItems?.length || 0;
+              const tradeInWt = (inv.tradeInItems || []).reduce((s, og) => s + (Number(og.netWeight) || 0), 0);
+              const billTotal = inv.totals?.grossTotalInclTax || inv.totals?.netPayableAmount || 0;
+              const cashPaid = inv.payment?.cashPaid || 0;
+              const onlinePaid = inv.payment?.upiCardPaid || 0;
 
-                <div className="text-right">
-                  <span className="text-base font-extrabold text-slate-900 block">
-                    ₹{bill.totals?.grandTotal?.toLocaleString('en-IN')}
-                  </span>
-                  <span className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
-                    bill.status === 'PAID'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : bill.status === 'PARTIAL'
-                      ? 'bg-amber-100 text-amber-900'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}>
-                    {bill.status}
-                  </span>
-                </div>
-              </div>
+              return (
+                <View key={inv.id || idx} style={styles.txCard}>
+                  {/* Tier 1: Invoice Badge & Formatted Time */}
+                  <View style={styles.tier1Row}>
+                    <View style={styles.invPillTeal}>
+                      <Text style={styles.invPillTealText}>{inv.invoiceNo}</Text>
+                    </View>
+                    <Text style={styles.timeText}>{timeStr}</Text>
+                  </View>
 
-              {/* Items Summary & Payment Badges */}
-              <div className="flex items-center justify-between text-[11px] pt-1">
-                <div className="text-slate-600 font-medium">
-                  {bill.items?.length || 0} item(s) • Net Wt: {bill.totals?.netWeight}g
-                </div>
+                  {/* Tier 2: Customer Details & Item Badges */}
+                  <View style={{ width: '100%' }}>
+                    <Text style={styles.custText} numberOfLines={1}>
+                      {inv.customer?.name || 'Walk-in Customer'}
+                    </Text>
+                    <Text style={styles.phoneText}>
+                      📱 {inv.customer?.phone || 'No Mobile'}
+                    </Text>
 
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setPrintedInvoice(bill)}
-                    className="bg-slate-900 text-amber-400 hover:bg-slate-800 px-3 py-1 rounded-lg font-extrabold text-[11px] flex items-center gap-1 shadow-sm"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    Reprint Bill
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))
+                    <View style={styles.itemBadgesRow}>
+                      <View style={styles.itemBadgeGray}>
+                        <Text style={styles.itemBadgeGrayText}>Items: {purchaseCount}</Text>
+                      </View>
+                      {tradeInWt > 0 && (
+                        <View style={styles.itemBadgeGold}>
+                          <Text style={styles.itemBadgeGoldText}>Trade-In: {tradeInWt.toFixed(2)}g</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+
+                  {/* Tier 3: Payment Breakdown Badges */}
+                  <View style={styles.tier3Row}>
+                    {cashPaid > 0 && (
+                      <View style={styles.cashPillMint}>
+                        <Text style={styles.cashPillMintText}>
+                          Cash: {formatCurrency(cashPaid)}
+                        </Text>
+                      </View>
+                    )}
+                    {onlinePaid > 0 && (
+                      <View style={styles.upiPillTeal}>
+                        <Text style={styles.upiPillTealText}>
+                          UPI/Card: {formatCurrency(onlinePaid)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  {/* Tier 4: Grand Total & Action Bar */}
+                  <View style={styles.tier4Row}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.totalBillLabel}>TOTAL BILL</Text>
+                      <Text
+                        style={styles.totalValText}
+                        numberOfLines={1}
+                        {...(Platform.OS === 'web' ? { className: 'text-base sm:text-lg font-black text-[#0B3C36] truncate' } : {})}
+                      >
+                        {formatCurrency(billTotal)}
+                      </Text>
+                    </View>
+
+                    <TouchableOpacity
+                      style={styles.viewBtnTeal}
+                      onPress={() => onViewReceipt(inv)}
+                      {...(Platform.OS === 'web' ? { className: 'shrink-0 whitespace-nowrap px-3 py-2 bg-[#00897B] hover:bg-[#00796B] text-white font-semibold text-xs rounded-lg flex items-center gap-1.5 shadow-sm', title: 'View and Print Receipt' } : {})}
+                    >
+                      <Eye color="#FFD700" size={14} />
+                      <Text style={styles.viewBtnTealText}>View / Print</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
         )}
-      </div>
-    </div>
+      </View>
+    </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F0F7F6', padding: 14 },
+  headerCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#D1E7E4',
+    shadowColor: '#0B3C36',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 3
+  },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justify: 'space-between',
+    width: '100%',
+    gap: 12,
+    marginBottom: 12
+  },
+  headerTextGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0
+  },
+  headerIcon: { width: 36, height: 36, backgroundColor: '#00897B', borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { color: '#0B3C36', fontWeight: '800', fontSize: 16, letterSpacing: -0.2 },
+  headerSub: { color: '#4A726D', fontSize: 12, marginTop: 2, fontWeight: '400' },
+  
+  refreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justify: 'center',
+    backgroundColor: '#E0F2F1',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#D1E7E4',
+    alignSelf: 'flex-start'
+  },
+  refreshBtnText: { color: '#00897B', fontWeight: '600', fontSize: 11, marginLeft: 4, letterSpacing: 0.3 },
+  
+  filterRow: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
+  datePickerWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F0F7F6', borderRadius: 10, paddingHorizontal: 10, borderWidth: 1, borderColor: '#D1E7E4', flex: 1, minWidth: 160, paddingVertical: 4 },
+  dateInput: { fontSize: 12, fontWeight: '600', color: '#0B3C36', marginLeft: 6, paddingVertical: 6, flex: 1 },
+  searchInputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff', borderRadius: 10, paddingHorizontal: 10, borderWidth: 1, borderColor: '#D1E7E4', flex: 2, minWidth: 200, paddingVertical: 4 },
+  searchInput: { fontSize: 12, fontWeight: '500', color: '#0B3C36', marginLeft: 6, paddingVertical: 6, flex: 1 },
+  
+  metricsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
+  metricCard: {
+    flex: 1,
+    minWidth: 160,
+    borderRadius: 14,
+    padding: 14,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#D1E7E4',
+    shadowColor: '#0B3C36',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2
+  },
+  
+  metricGross: { borderTopWidth: 3, borderTopColor: '#009688' },
+  metricCash: { borderTopWidth: 3, borderTopColor: '#2E7D32' },
+  metricOnline: { borderTopWidth: 3, borderTopColor: '#00695C' },
+  metricGold: { borderTopWidth: 3, borderTopColor: '#FFC107' },
+
+  metricHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  metricLabel: { fontSize: 11, fontWeight: '600', color: '#64748B', letterSpacing: 0.6 },
+  metricValue: { fontSize: 22, fontWeight: '800', color: '#0F172A', marginTop: 6, letterSpacing: -0.5 },
+  metricSub: { fontSize: 10, color: '#64748B', marginTop: 2, fontWeight: '500' },
+
+  tableCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#D1E7E4',
+    shadowColor: '#0B3C36',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 3
+  },
+  tableHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: '#D1E7E4' },
+  tableTitle: { fontSize: 14, fontWeight: '800', color: '#0B3C36' },
+  emptyBox: { padding: 30, alignItems: 'center' },
+  emptyText: { color: '#64748B', fontSize: 12, fontWeight: '500', textAlign: 'center' },
+  
+  // MULTI-TIERED TRANSACTION CARD STYLES
+  txCard: {
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#D1E7E4',
+    shadowColor: '#0B3C36',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 2,
+    gap: 8
+  },
+  tier1Row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%' },
+  invPillTeal: { backgroundColor: '#00897B', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
+  invPillTealText: { color: '#ffffff', fontSize: 12, fontWeight: '800', fontFamily: 'monospace' },
+  timeText: { fontSize: 11, color: '#94a3b8', fontWeight: '500' },
+
+  custText: { fontSize: 15, fontWeight: '700', color: '#1E293B' },
+  phoneText: { fontSize: 12, color: '#64748B', marginTop: 2, fontWeight: '500' },
+
+  itemBadgesRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 6 },
+  itemBadgeGray: { backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  itemBadgeGrayText: { color: '#475569', fontSize: 11, fontWeight: '600' },
+  itemBadgeGold: { backgroundColor: '#fffbeb', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  itemBadgeGoldText: { color: '#92400e', fontSize: 11, fontWeight: '700' },
+
+  tier3Row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 2, marginBottom: 4 },
+  cashPillMint: { backgroundColor: '#E8F5E9', borderWidth: 1, borderColor: '#C8E6C9', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  cashPillMintText: { color: '#2E7D32', fontSize: 11, fontWeight: '700' },
+  upiPillTeal: { backgroundColor: '#E0F2F1', borderWidth: 1, borderColor: '#B2DFDB', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  upiPillTealText: { color: '#00695C', fontSize: 11, fontWeight: '700' },
+
+  tier4Row: {
+    flexDirection: 'row',
+    justify: 'space-between',
+    alignItems: 'center',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    marginTop: 4,
+    gap: 8,
+    width: '100%'
+  },
+  totalBillLabel: { fontSize: 10, fontWeight: '800', color: '#94a3b8', letterSpacing: 0.8 },
+  totalValText: { fontSize: 16, fontWeight: '900', color: '#0B3C36', marginTop: 1 },
+
+  viewBtnTeal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#00897B',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 6,
+    shadowColor: '#00897B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2,
+    alignSelf: 'center'
+  },
+  viewBtnTealText: { color: '#ffffff', fontSize: 12, fontWeight: '600', letterSpacing: 0.3 }
+});

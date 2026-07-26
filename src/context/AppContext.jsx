@@ -17,12 +17,8 @@ const createEmptyInvoice = (rates) => ({
   },
   items: [],
   oldGold: {
-    scrapWeight: '',
-    testedPurity: 91.6,
-    meltingLossPct: 0,
-    scrapRate: rates?.gold22k || 6830,
-    exchangeValue: 0,
-    isManualExchange: false
+    items: [],
+    exchangeValue: 0
   },
   invoiceOverrides: {
     isManualTaxable: false,
@@ -118,19 +114,22 @@ export const AppProvider = ({ children }) => {
     }));
   };
 
-  // Update Old Gold Exchange
-  const updateOldGold = (oldGoldFields) => {
+  // Update Old Gold Exchange state (multi-item list & total value)
+  const updateOldGold = (oldGoldData) => {
     setActiveInvoice((prev) => {
-      const merged = { ...prev.oldGold, ...oldGoldFields };
-      if (!merged.isManualExchange) {
-        const calc = calculateOldGoldExchange(
-          merged.scrapWeight,
-          merged.testedPurity,
-          merged.meltingLossPct,
-          merged.scrapRate
-        );
-        merged.exchangeValue = calc.exchangeValue;
+      if (Array.isArray(oldGoldData?.items)) {
+        const total = oldGoldData.items.reduce((sum, item) => sum + (Number(item.itemTotal) || 0), 0);
+        return {
+          ...prev,
+          oldGold: {
+            ...prev.oldGold,
+            ...oldGoldData,
+            items: oldGoldData.items,
+            exchangeValue: total
+          }
+        };
       }
+      const merged = { ...prev.oldGold, ...oldGoldData };
       return {
         ...prev,
         oldGold: merged
