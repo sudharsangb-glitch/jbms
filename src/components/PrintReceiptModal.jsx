@@ -1,19 +1,36 @@
 import React, { useRef } from 'react';
 import { useApp } from '../context/AppContext';
+import { formatPrintDocNumber } from '../utils/numberingUtils';
 import { X, Printer, Share2, CheckCircle2, QrCode } from 'lucide-react';
 
 export default function PrintReceiptModal() {
-  const { printedInvoice, setPrintedInvoice } = useApp();
+  const { printedInvoice, setPrintedInvoice, resetInvoice, setActiveTab, numberingSettings } = useApp();
   const receiptRef = useRef(null);
 
   if (!printedInvoice) return null;
 
+  const printedDocNo = formatPrintDocNumber(printedInvoice, numberingSettings);
+  const isEstimate = printedInvoice.docType === 'estimate';
+  const docTitle = printedInvoice.docTitle || (isEstimate
+    ? (numberingSettings?.printFormat?.estimateTitle || 'ESTIMATE / QUOTATION')
+    : (numberingSettings?.printFormat?.invoiceTitle || 'TAX INVOICE / RECEIPT'));
+
+  const handleCloseModal = () => {
+    resetInvoice(printedInvoice.docType);
+    setPrintedInvoice(null);
+    if (typeof setActiveTab === 'function') {
+      setActiveTab('dashboard');
+    }
+  };
+
   const handlePrint = () => {
     window.print();
+    handleCloseModal();
   };
 
   const handleWhatsAppShare = () => {
-    const text = `*SUMANGALI JEWELLERS - TAX INVOICE*\nInvoice: ${printedInvoice.invoiceNo}\nCustomer: ${printedInvoice.customer?.name || 'Valued Customer'}\nAmount: ₹${printedInvoice.totals?.grandTotal?.toLocaleString('en-IN')}\nThank you for shopping with us!`;
+    const titleText = isEstimate ? 'ESTIMATE / QUOTATION' : 'TAX INVOICE';
+    const text = `*SUMANGALI JEWELLERS - ${titleText}*\nDoc No: ${printedDocNo}\nCustomer: ${printedInvoice.customer?.name || 'Valued Customer'}\nAmount: ₹${printedInvoice.totals?.grandTotal?.toLocaleString('en-IN')}\nThank you for choosing Sumangali Jewellers!`;
     const url = `https://api.whatsapp.com/send?phone=91${printedInvoice.customer?.phone || ''}&text=${encodeURIComponent(text)}`;
     window.open(url, '_blank');
   };
@@ -26,13 +43,13 @@ export default function PrintReceiptModal() {
           <div className="flex items-center space-x-2">
             <CheckCircle2 className="w-5 h-5 text-emerald-400" />
             <div>
-              <h3 className="font-extrabold text-sm text-amber-400">Invoice Generated!</h3>
+              <h3 className="font-extrabold text-sm text-amber-400">{isEstimate ? 'Estimate Generated!' : 'Invoice Generated!'}</h3>
               <p className="text-[11px] text-slate-400">Thermal Receipt Print Preview</p>
             </div>
           </div>
           <button
-            onClick={() => setPrintedInvoice(null)}
-            className="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center"
+            onClick={handleCloseModal}
+            className="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -50,15 +67,15 @@ export default function PrintReceiptModal() {
               <p className="text-[10px] text-slate-600">Showroom #42, North Car Street, Chennai - 600004</p>
               <p className="text-[10px] text-slate-600">Ph: +91 44 2498 1122 | GSTIN: 33AAAAA1234A1Z8</p>
               <div className="inline-block bg-slate-900 text-amber-400 font-bold px-2 py-0.5 rounded text-[10px] uppercase tracking-widest mt-1">
-                TAX INVOICE / RECEIPT
+                {docTitle}
               </div>
             </div>
 
             {/* Bill Details */}
             <div className="space-y-1 text-[11px] border-b border-dashed border-slate-400 pb-3">
               <div className="flex justify-between">
-                <span className="text-slate-500">Bill No:</span>
-                <span className="font-bold">{printedInvoice.invoiceNo}</span>
+                <span className="text-slate-500">{isEstimate ? 'Estimate No:' : 'Bill No:'}</span>
+                <span className="font-extrabold">{printedDocNo}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">Date & Time:</span>
@@ -101,53 +118,48 @@ export default function PrintReceiptModal() {
                       Effective Wt: {item.effectiveWeight}g @ ₹{item.ratePerGram}/g = ₹{item.metalValue?.toLocaleString('en-IN')}
                     </p>
                     <p>
-                      Making: ₹{item.makingCharges?.toLocaleString('en-IN')} | Stone: ₹{item.stoneAmount?.toLocaleString('en-IN')}
+                      Making: ₹{item.makingCharges?.toLocaleString('en-IN')} | Stone: ₹{item.stoneAmount?.toLocaleString('en-IN')} | GST ({(item.gstRate || 3)}%): ₹{(item.gstAmount || item.taxAmount || 0).toLocaleString('en-IN')}
                     </p>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Old Gold Trade-In Summary */}
-            {Array.isArray(printedInvoice.oldGold?.items) && printedInvoice.oldGold.items.length > 0 ? (
-              <div className="text-[11px] font-bold text-amber-900 bg-amber-50 p-2 rounded border border-amber-200 space-y-1">
-                <div className="flex justify-between border-b border-amber-200 pb-1">
-                  <span>TRADE-IN DEDUCTION ({printedInvoice.oldGold.items.length} Items):</span>
-                  <span>- ₹{printedInvoice.totals?.exchangeDeduction?.toLocaleString('en-IN')}</span>
-                </div>
-                {printedInvoice.oldGold.items.map((item, idx) => (
-                  <div key={idx} className="text-[10px] text-amber-950 font-normal flex justify-between">
-                    <span>{idx + 1}. {item.articleName} ({item.metalType} {item.purity}) - Net {item.netWeight}g</span>
-                    <span className="font-bold">- ₹{Number(item.itemTotal || 0).toLocaleString('en-IN')}</span>
-                  </div>
-                ))}
-              </div>
-            ) : printedInvoice.oldGold?.exchangeValue > 0 ? (
-              <div className="text-[11px] font-bold text-amber-900 bg-amber-50 p-2 rounded border border-amber-200 space-y-0.5">
-                <div className="flex justify-between">
-                  <span>Trade-In Credit ({printedInvoice.oldGold.description || 'Old Gold'}):</span>
-                  <span>- ₹{printedInvoice.oldGold.exchangeValue.toLocaleString('en-IN')}</span>
-                </div>
-                <p className="text-[10px] text-amber-800 font-normal">
-                  {printedInvoice.oldGold.metalPurity} | Net Wt: {printedInvoice.oldGold.netWeight || 0}g @ ₹{printedInvoice.oldGold.buybackRate}/g
-                </p>
-              </div>
-            ) : null}
-
             {/* Totals & Tax */}
             <div className="space-y-1 text-[11px] border-b border-dashed border-slate-400 pb-3">
               <div className="flex justify-between">
-                <span className="text-slate-600">Taxable Subtotal:</span>
+                <span className="text-slate-600">Subtotal (Excl. Tax):</span>
                 <span>₹{printedInvoice.totals?.taxableAmount?.toLocaleString('en-IN')}</span>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>CGST (1.5%):</span>
-                <span>₹{printedInvoice.totals?.cgst?.toLocaleString('en-IN')}</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <span>SGST (1.5%):</span>
-                <span>₹{printedInvoice.totals?.sgst?.toLocaleString('en-IN')}</span>
-              </div>
+              
+              {printedInvoice.totals?.totalTaxGst > 0 && (
+                <>
+                  <div className="flex justify-between text-slate-600">
+                    <span>CGST:</span>
+                    <span>₹{printedInvoice.totals?.cgst?.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>SGST:</span>
+                    <span>₹{printedInvoice.totals?.sgst?.toLocaleString('en-IN')}</span>
+                  </div>
+                </>
+              )}
+
+              {/* Trade-In Deduction directly before Grand Total */}
+              {(printedInvoice.totals?.exchangeDeduction > 0 || printedInvoice.oldGold?.exchangeValue > 0) && (
+                <div className="space-y-1 pt-1 text-amber-900 border-t border-dashed border-amber-300 my-1 bg-amber-50 p-2 rounded-lg">
+                  <div className="flex justify-between font-bold text-amber-900">
+                    <span>Less: Trade-In Deduction ({printedInvoice.oldGold?.items?.length || 1} Items):</span>
+                    <span>- ₹{(printedInvoice.totals?.exchangeDeduction || printedInvoice.oldGold?.exchangeValue)?.toLocaleString('en-IN')}</span>
+                  </div>
+                  {Array.isArray(printedInvoice.oldGold?.items) && printedInvoice.oldGold.items.map((item, idx) => (
+                    <div key={idx} className="text-[10px] text-amber-800 font-normal">
+                      <span>{idx + 1}. {item.articleName} ({item.metalType} {item.purity}) - Net {item.netWeight}g</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="flex justify-between font-extrabold text-sm text-slate-950 pt-1 border-t border-slate-300">
                 <span>GRAND TOTAL:</span>
                 <span>₹{printedInvoice.totals?.grandTotal?.toLocaleString('en-IN')}</span>
@@ -191,6 +203,7 @@ export default function PrintReceiptModal() {
               <p className="text-[9px] text-slate-500 uppercase">Scan to Verify Digital Receipt</p>
               <p className="text-[10px] text-slate-700 font-bold">Thank you for choosing Sumangali Jewellers!</p>
               <p className="text-[9px] text-slate-400">Goods once sold cannot be returned without original receipt.</p>
+              <p className="text-[8px] text-slate-400 pt-1 font-sans">Software Developed by ApexFlow Technologies</p>
             </div>
           </div>
         </div>

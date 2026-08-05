@@ -1,23 +1,56 @@
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Platform } from 'react-native';
+import { StyleSheet, View, Text, TouchableOpacity, Platform, ScrollView } from 'react-native';
 import {
+  Sliders,
+  Tag,
+  Hash,
   ShoppingBag,
+  Truck,
+  Archive,
+  Calendar,
+  FileCheck,
+  PieChart,
+  Box,
   BookOpen,
+  Users,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  LayoutDashboard
 } from 'lucide-react-native';
 
 export default function Sidebar({ activeTab, onSelectTab, isCollapsed, onToggleCollapse }) {
-  const navItems = [
+  const menuSections = [
     {
-      id: 'billing',
-      label: 'New Billing POS',
-      icon: ShoppingBag
+      title: 'Settings',
+      items: [
+        { id: 'rates', label: 'Rate setting', icon: Sliders },
+        { id: 'categories', label: 'Category setting', icon: Tag },
+        { id: 'numbering', label: 'Auto Numbering', icon: Hash }
+      ]
     },
     {
-      id: 'daybook',
-      label: 'Day Book',
-      icon: BookOpen
+      title: 'Transactions',
+      items: [
+        { id: 'new_invoice', label: 'Sales', icon: ShoppingBag },
+        { id: 'purchase', label: 'Purchase', icon: Truck }
+      ]
+    },
+    {
+      title: 'Stock',
+      items: [
+        { id: 'opening_stock', label: 'Opening stock', icon: Archive }
+      ]
+    },
+    {
+      title: 'Report',
+      items: [
+        { id: 'monthly_report', label: 'Monthly report', icon: Calendar },
+        { id: 'purchase_report', label: 'Purchase Report', icon: FileCheck },
+        { id: 'sales_report', label: 'Sales Report', icon: PieChart },
+        { id: 'customer_report', label: 'Customers', icon: Users },
+        { id: 'stock_report', label: 'Stock', icon: Box },
+        { id: 'daybook', label: 'Day book', icon: BookOpen }
+      ]
     }
   ];
 
@@ -50,34 +83,70 @@ export default function Sidebar({ activeTab, onSelectTab, isCollapsed, onToggleC
 
       <View style={styles.divider} />
 
-      {/* Nav Links */}
-      <View style={styles.navList}>
-        {navItems.map((item) => {
-          const IconComp = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <TouchableOpacity
-              key={item.id}
-              accessibilityLabel={item.label}
-              // Web native tooltip on hover when collapsed
-              {...(Platform.OS === 'web' ? { title: isCollapsed ? item.label : undefined } : {})}
-              style={[
-                styles.navItem,
-                isCollapsed && styles.navItemCollapsed,
-                isActive && styles.navItemActive
-              ]}
-              onPress={() => onSelectTab(item.id)}
-            >
-              <IconComp color={isActive ? '#ffffff' : '#94a3b8'} size={18} />
-              {!isCollapsed && (
-                <Text style={[styles.navItemText, isActive && styles.navItemTextActive]} numberOfLines={1}>
-                  {item.label}
-                </Text>
-              )}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {/* Nav Links List */}
+      <ScrollView style={styles.navList} showsVerticalScrollIndicator={false}>
+        {/* Top Overview item */}
+        <TouchableOpacity
+          accessibilityLabel="Overview"
+          {...(Platform.OS === 'web' ? { title: isCollapsed ? 'Overview' : undefined } : {})}
+          style={[
+            styles.navItem,
+            isCollapsed && styles.navItemCollapsed,
+            activeTab === 'dashboard' && styles.navItemActive
+          ]}
+          onPress={() => onSelectTab('dashboard')}
+        >
+          <LayoutDashboard color={activeTab === 'dashboard' ? '#ffffff' : '#94a3b8'} size={18} />
+          {!isCollapsed && (
+            <Text style={[styles.navItemText, activeTab === 'dashboard' && styles.navItemTextActive]} numberOfLines={1}>
+              Overview
+            </Text>
+          )}
+        </TouchableOpacity>
+
+        {menuSections.map((section) => (
+          <View key={section.title} style={styles.sectionContainer}>
+            {!isCollapsed && (
+              <Text style={styles.sectionHeaderTitle}>{section.title}</Text>
+            )}
+            <View style={{ gap: 4 }}>
+              {section.items.map((item) => {
+                const IconComp = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    accessibilityLabel={item.label}
+                    {...(Platform.OS === 'web' ? { title: isCollapsed ? item.label : undefined } : {})}
+                    style={[
+                      styles.navItem,
+                      isCollapsed && styles.navItemCollapsed,
+                      isActive && styles.navItemActive
+                    ]}
+                    onPress={() => onSelectTab(item.id)}
+                  >
+                    <IconComp color={isActive ? '#ffffff' : '#94a3b8'} size={18} />
+                    {!isCollapsed && (
+                      <Text style={[styles.navItemText, isActive && styles.navItemTextActive]} numberOfLines={1}>
+                        {item.label}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+
+      {/* Developer Credits */}
+      {!isCollapsed && (
+        <View style={{ paddingVertical: 6, alignItems: 'center' }}>
+          <Text style={{ color: '#64748b', fontSize: 10, fontWeight: '600' }}>
+            Powered by <Text style={{ color: '#f59e0b', fontWeight: '700' }}>ApexFlow Technologies</Text>
+          </Text>
+        </View>
+      )}
 
       {/* Bottom Collapse Toggle */}
       <TouchableOpacity
@@ -108,11 +177,11 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 12,
     flexDirection: 'column',
-    justifyContent: 'space-between',
+    justify: 'space-between',
     zIndex: 50
   },
   sidebarExpanded: {
-    width: 220
+    width: 230
   },
   sidebarCollapsed: {
     width: 64,
@@ -124,14 +193,14 @@ const styles = StyleSheet.create({
     marginBottom: 4
   },
   brandHeaderCollapsed: {
-    justifyContent: 'center'
+    justify: 'center'
   },
   brandBadge: {
     width: 38,
     height: 38,
     backgroundColor: '#d97706',
     borderRadius: 10,
-    justify: 'center',
+    justifyContent: 'center',
     alignItems: 'center'
   },
   brandBadgeText: {
@@ -156,22 +225,34 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: '#1e293b',
-    marginVertical: 12
+    marginVertical: 10
   },
   navList: {
-    flex: 1,
-    gap: 6
+    flex: 1
+  },
+  sectionContainer: {
+    marginTop: 10
+  },
+  sectionHeaderTitle: {
+    color: '#f59e0b',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+    paddingLeft: 6,
+    opacity: 0.8
   },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 10,
     backgroundColor: 'transparent'
   },
   navItemCollapsed: {
-    justifyContent: 'center',
+    justify: 'center',
     paddingHorizontal: 0
   },
   navItemActive: {
@@ -192,7 +273,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#1e293b',
     alignItems: 'center',
-    justify: 'center',
+    justifyContent: 'center',
     marginTop: 10
   },
   collapseToggleCollapsed: {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { evaluateOldGoldItem, calculateOldGoldSummary } from '../utils/jewelleryMath';
+import { evaluateOldGoldItem, calculateOldGoldSummary, cleanNumberString, limitDecimalPlaces } from '../utils/jewelleryMath';
 import { X, Check, Scale, Plus, Trash2, Edit3, Sparkles } from 'lucide-react';
 
 const PURITY_OPTIONS = [
@@ -60,8 +60,14 @@ export default function OldGoldModal({ isOpen, onClose }) {
     }
   }, [isOpen, activeInvoice.oldGold, rates]);
 
-  // Update a specific field for an item card
-  const handleItemChange = (index, field, value) => {
+  // Update a specific field for an item card (cleaning prefix zeros & capping decimal precision)
+  const handleItemChange = (index, field, rawValue) => {
+    const isWeight = ['grossWeight', 'stoneDeduction', 'netWeight', 'refinedWeight'].includes(field);
+    const maxDec = isWeight ? 3 : 2;
+    const value = (field === 'articleName' || field === 'metalType' || field === 'purity')
+      ? rawValue
+      : limitDecimalPlaces(rawValue, maxDec);
+
     setItems((prevItems) => {
       const next = [...prevItems];
       const target = { ...next[index], [field]: value };
@@ -369,7 +375,7 @@ export default function OldGoldModal({ isOpen, onClose }) {
                   />
                 </div>
 
-                {/* Elegant Warm Amber Card */}
+                {/* Card Total */}
                 <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="text-[11px] font-bold text-amber-950">
@@ -407,7 +413,7 @@ export default function OldGoldModal({ isOpen, onClose }) {
             </div>
           ))}
 
-          {/* Add Old Item Button (Filled Rich Amber) */}
+          {/* Add Old Item Button */}
           <button
             type="button"
             onClick={handleAddItem}
@@ -418,7 +424,7 @@ export default function OldGoldModal({ isOpen, onClose }) {
           </button>
         </div>
 
-        {/* Section 3 Summary Card Container (Subtle Warm Amber Light Theme) */}
+        {/* Section 3 Summary Card Container */}
         <div className="p-4 bg-white border-t border-slate-200 space-y-3">
           <div className="bg-amber-50 p-4 rounded-xl border border-amber-200 flex items-center justify-between text-amber-950 shadow-sm">
             <div>

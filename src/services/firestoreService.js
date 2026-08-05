@@ -13,12 +13,32 @@ import {
 import { db } from '../config/firebase';
 
 /**
- * Atomically generates the next sequential invoice number (e.g. INV-2026-0001)
- * using a Firestore transaction on the counters/invoices document.
+ * Returns Indian Fiscal Year string (e.g., "2026-27").
+ * Fiscal year runs from April 1st to March 31st.
  */
-export async function getNextInvoiceNumber() {
-  const currentYear = new Date().getFullYear();
-  const counterRef = doc(db, 'counters', 'invoices');
+export function getFiscalYear(date = new Date()) {
+  const d = new Date(date);
+  const year = d.getFullYear();
+  const month = d.getMonth() + 1; // 1-12
+  const startYear = month >= 4 ? year : year - 1;
+  const endYearShort = String(startYear + 1).slice(-2);
+  return `${startYear}-${endYearShort}`;
+}
+
+/**
+ * Atomically generates sequential document numbers per Fiscal Year per DocType (INVOICE / ESTIMATE).
+ * Formats:
+ *  - Tax Invoice (GST > 0): SJ/INV/2026-27/0001
+ *  - Estimate    (GST = 0): SJ/EST/2026-27/0001
+ * Resets automatically on April 1st of every fiscal year.
+ */
+export async function getNextDocumentNumber(docType = 'INVOICE', date = new Date()) {
+  const fy = getFiscalYear(date);
+  const isEstimate = docType === 'ESTIMATE';
+  const counterDocName = isEstimate ? 'estimates' : 'invoices';
+  const counterRef = doc(db, 'counters', counterDocName);
+  const prefix = isEstimate ? 'SJ/EST' : 'SJ/INV';
+  const fieldKey = `fy_${fy}`;
 
   try {
     const newSeqNumber = await runTransaction(db, async (transaction) => {
@@ -26,14 +46,14 @@ export async function getNextInvoiceNumber() {
       let currentVal = 0;
 
       if (counterDoc.exists()) {
-        currentVal = counterDoc.data().lastInvoiceNumber || 0;
+        currentVal = counterDoc.data()[fieldKey] || 0;
       }
 
       const nextVal = currentVal + 1;
       transaction.set(
         counterRef,
         {
-          lastInvoiceNumber: nextVal,
+          [fieldKey]: nextVal,
           updatedAt: serverTimestamp()
         },
         { merge: true }
@@ -43,25 +63,42 @@ export async function getNextInvoiceNumber() {
     });
 
     const formattedSeq = String(newSeqNumber).padStart(4, '0');
-    return `INV-${currentYear}-${formattedSeq}`;
+    return `${prefix}/${fy}/${formattedSeq}`;
   } catch (error) {
-    console.error('Error generating sequential invoice number:', error);
-    // Fallback ID if offline or counter error
-    const fallbackSeq = Math.floor(1000 + Math.random() * 9000);
-    return `INV-${currentYear}-${fallbackSeq}`;
+    console.error('Error generating Firestore document number, using LocalStorage fallback:', error);
+    // LocalStorage Fallback
+    const localKey = isEstimate ? 'sj_estimate_counters' : 'sj_invoice_counters';
+    let counters = {};
+    try {
+      const saved = localStorage.getItem(localKey);
+      if (saved) counters = JSON.parse(saved);
+    } catch (e) {}
+
+    const nextCount = (Number(counters[fy]) || 0) + 1;
+    counters[fy] = nextCount;
+    try {
+      localStorage.setItem(localKey, JSON.stringify(counters));
+    } catch (e) {}
+
+    const formattedSeq = String(nextCount).padStart(4, '0');
+    return `${prefix}/${fy}/${formattedSeq}`;
   }
 }
 
 /**
- * Saves a completed sale transaction to the 'invoices' Firestore collection.
+ * Saves a completed sale transaction to Firestore.
  */
 export async function saveInvoiceToFirestore(invoiceData) {
-  // 1. Get atomic sequential invoice number
-  const invoiceNo = await getNextInvoiceNumber();
+  const totalTaxGst = Number(invoiceData.totalTaxGst) || 0;
+  const docType = invoiceData.docType || (totalTaxGst > 0 ? 'INVOICE' : 'ESTIMATE');
+  const invoiceNo = invoiceData.invoiceNo || (await getNextDocumentNumber(docType));
+  const fy = getFiscalYear();
 
   // 2. Prepare structured payload strictly following schema
   const payload = {
     invoiceNo,
+    docType,
+    fiscalYear: fy,
     createdAt: serverTimestamp(),
     customer: {
       name: invoiceData.customer?.name?.trim() || 'Walk-in Customer',

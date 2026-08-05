@@ -1,23 +1,59 @@
-import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Modal, Pressable, Platform, Image } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, View, Text, TouchableOpacity, Modal, Pressable, Platform, Image, ScrollView } from 'react-native';
 import {
+  Sliders,
+  Tag,
+  Hash,
   ShoppingBag,
+  Truck,
+  Archive,
+  Calendar,
+  FileCheck,
+  PieChart,
+  Box,
   BookOpen,
-  X
+  Users,
+  X,
+  ChevronDown,
+  ChevronRight,
+  LayoutDashboard
 } from 'lucide-react-native';
 import { LOGO_DATA_URI } from '../config/logoDataUri';
 
 export default function HeaderDrawer({ isOpen, onClose, activeTab, onSelectTab }) {
-  const navItems = [
+  // Menu Sections defined according to exact user specification
+  const menuSections = [
     {
-      id: 'billing',
-      label: 'New Billing POS',
-      icon: ShoppingBag
+      title: 'Settings',
+      items: [
+        { id: 'rates', label: 'Rate setting', icon: Sliders },
+        { id: 'categories', label: 'Category setting', icon: Tag },
+        { id: 'numbering', label: 'Auto Numbering', icon: Hash }
+      ]
     },
     {
-      id: 'daybook',
-      label: 'Day Book',
-      icon: BookOpen
+      title: 'Transactions',
+      items: [
+        { id: 'new_invoice', label: 'Sales', icon: ShoppingBag },
+        { id: 'purchase', label: 'Purchase', icon: Truck }
+      ]
+    },
+    {
+      title: 'Stock',
+      items: [
+        { id: 'opening_stock', label: 'Opening stock', icon: Archive }
+      ]
+    },
+    {
+      title: 'Report',
+      items: [
+        { id: 'monthly_report', label: 'Monthly report', icon: Calendar },
+        { id: 'purchase_report', label: 'Purchase Report', icon: FileCheck },
+        { id: 'sales_report', label: 'Sales Report', icon: PieChart },
+        { id: 'customer_report', label: 'Customers', icon: Users },
+        { id: 'stock_report', label: 'Stock', icon: Box },
+        { id: 'daybook', label: 'Day book', icon: BookOpen }
+      ]
     }
   ];
 
@@ -39,10 +75,10 @@ export default function HeaderDrawer({ isOpen, onClose, activeTab, onSelectTab }
                   src={LOGO_DATA_URI}
                   alt="Sri Sumangali Logo"
                   className="h-10 w-auto object-contain shrink-0"
-                  style={{ height: 40, width: 40, borderRadius: 8, objectFit: 'contain' }}
+                  style={{ height: 38, width: 38, borderRadius: 8, objectFit: 'contain' }}
                 />
               ) : (
-                <Image source={{ uri: LOGO_DATA_URI }} style={{ width: 40, height: 40, borderRadius: 8 }} resizeMode="contain" />
+                <Image source={{ uri: LOGO_DATA_URI }} style={{ width: 38, height: 38, borderRadius: 8 }} resizeMode="contain" />
               )}
 
               <View style={styles.brandTitleBox}>
@@ -62,33 +98,56 @@ export default function HeaderDrawer({ isOpen, onClose, activeTab, onSelectTab }
 
           <View style={styles.divider} />
 
-          {/* Navigation Links */}
-          <View style={styles.navList}>
-            {navItems.map((item) => {
-              const IconComp = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[styles.navItem, isActive && styles.navItemActive]}
-                  onPress={() => {
-                    onSelectTab(item.id);
-                    onClose();
-                  }}
-                >
-                  <IconComp color={isActive ? '#0B3C36' : '#FFD700'} size={18} />
-                  <Text style={[styles.navItemText, isActive && styles.navItemTextActive]}>
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          {/* Navigation Links Accordion / Categorized Menu */}
+          <ScrollView style={styles.navList} showsVerticalScrollIndicator={false}>
+            {/* Overview / Dashboard link */}
+            <TouchableOpacity
+              style={[styles.navItem, activeTab === 'dashboard' && styles.navItemActive]}
+              onPress={() => {
+                onSelectTab('dashboard');
+                onClose();
+              }}
+            >
+              <LayoutDashboard color={activeTab === 'dashboard' ? '#0B3C36' : '#FFD700'} size={18} />
+              <Text style={[styles.navItemText, activeTab === 'dashboard' && styles.navItemTextActive]}>
+                Overview Dashboard
+              </Text>
+            </TouchableOpacity>
+
+            <View style={{ height: 10 }} />
+
+            {menuSections.map((section) => (
+              <View key={section.title} style={styles.sectionContainer}>
+                <Text style={styles.sectionHeaderTitle}>{section.title}</Text>
+                <View style={styles.sectionItemsGroup}>
+                  {section.items.map((item) => {
+                    const IconComp = item.icon;
+                    const isActive = activeTab === item.id;
+                    return (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={[styles.navItem, isActive && styles.navItemActive]}
+                        onPress={() => {
+                          onSelectTab(item.id);
+                          onClose();
+                        }}
+                      >
+                        <IconComp color={isActive ? '#0B3C36' : '#FFD700'} size={18} />
+                        <Text style={[styles.navItemText, isActive && styles.navItemTextActive]}>
+                          {item.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+          </ScrollView>
 
           {/* Drawer Footer */}
           <View style={styles.drawerFooter}>
             <Text style={styles.footerText}>Sri Sumangali Thanga Maligai © 2026</Text>
-            <Text style={styles.footerSub}>Official Brand POS</Text>
+            <Text style={styles.footerSub}>Software by ApexFlow Technologies</Text>
           </View>
         </View>
       </View>
@@ -110,14 +169,14 @@ const styles = StyleSheet.create({
     right: 0
   },
   drawerCard: {
-    width: 270,
+    width: 295,
     height: '100%',
     backgroundColor: '#00897B',
     borderRightWidth: 1,
     borderRightColor: '#00695C',
     padding: 16,
-    paddingTop: 32,
-    justify: 'space-between',
+    paddingTop: 24,
+    justifyContent: 'space-between',
     elevation: 10,
     shadowColor: '#0B3C36',
     shadowOffset: { width: 4, height: 0 },
@@ -126,7 +185,7 @@ const styles = StyleSheet.create({
   },
   drawerHeader: {
     flexDirection: 'row',
-    justify: 'space-between',
+    justifyContent: 'space-between',
     alignItems: 'center',
     width: '100%',
     gap: 12
@@ -140,7 +199,7 @@ const styles = StyleSheet.create({
   },
   brandTitleBox: {
     marginLeft: 4,
-    maxWidth: 140
+    maxWidth: 150
   },
   brandTitle: {
     color: '#FFD700',
@@ -161,18 +220,33 @@ const styles = StyleSheet.create({
   divider: {
     height: 1,
     backgroundColor: '#00695C',
-    marginVertical: 14
+    marginVertical: 12
   },
   navList: {
-    flex: 1,
-    gap: 8
+    flex: 1
+  },
+  sectionContainer: {
+    marginBottom: 14
+  },
+  sectionHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: '#FFD700',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+    paddingLeft: 6,
+    opacity: 0.95
+  },
+  sectionItemsGroup: {
+    gap: 4
   },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
     backgroundColor: 'transparent'
   },
   navItemActive: {
@@ -181,7 +255,7 @@ const styles = StyleSheet.create({
   navItemText: {
     color: '#E0F2F1',
     fontWeight: '700',
-    fontSize: 14,
+    fontSize: 13,
     marginLeft: 12
   },
   navItemTextActive: {

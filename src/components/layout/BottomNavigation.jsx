@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { LayoutDashboard, PlusCircle, BookOpen, TrendingUp } from 'lucide-react';
+import { LayoutDashboard, PlusCircle, BookOpen, TrendingUp, Archive } from 'lucide-react';
 
 export default function BottomNavigation() {
   const { activeTab, setActiveTab, activeInvoice } = useApp();
@@ -20,6 +20,11 @@ export default function BottomNavigation() {
       badge: itemCount > 0 ? itemCount : null
     },
     {
+      id: 'opening_stock',
+      label: 'Stock',
+      icon: Archive
+    },
+    {
       id: 'daybook',
       label: 'Daybook',
       icon: BookOpen
@@ -32,8 +37,8 @@ export default function BottomNavigation() {
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900 border-t border-slate-800 shadow-lg">
-      <div className="max-w-md md:max-w-4xl mx-auto flex items-center justify-around h-16 px-2">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#00897B] border-t border-[#00695C] shadow-lg">
+      <div className="w-full max-w-full sm:max-w-lg md:max-w-4xl mx-auto flex items-center justify-around h-14 sm:h-16 px-1 sm:px-2">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -42,21 +47,21 @@ export default function BottomNavigation() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center flex-1 py-1 transition-all duration-150 ${
-                isActive ? 'text-amber-400 font-bold scale-105' : 'text-slate-400 hover:text-slate-200'
+              className={`relative flex flex-col items-center justify-center flex-1 py-1 transition-all duration-150 min-w-0 ${
+                isActive ? 'text-[#FFD700] font-bold scale-105' : 'text-[#E0F2F1]/70 hover:text-[#E0F2F1]'
               }`}
             >
               <div className="relative">
-                <Icon className={`w-6 h-6 ${isActive ? 'stroke-[2.5]' : 'stroke-2'}`} />
+                <Icon className={`w-5 h-5 sm:w-6 sm:h-6 ${isActive ? 'stroke-[2.5]' : 'stroke-2'}`} />
                 {tab.badge && (
-                  <span className="absolute -top-1.5 -right-2.5 bg-amber-500 text-slate-950 font-extrabold text-[10px] w-4 h-4 rounded-full flex items-center justify-center border border-slate-900 animate-pulse">
+                  <span className="absolute -top-1.5 -right-2 sm:-right-2.5 bg-[#FFC107] text-[#0B3C36] font-extrabold text-[9px] sm:text-[10px] w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full flex items-center justify-center border border-[#00695C] animate-pulse">
                     {tab.badge}
                   </span>
                 )}
               </div>
-              <span className="text-[11px] mt-1 tracking-tight">{tab.label}</span>
+              <span className="text-[10px] sm:text-[11px] mt-0.5 sm:mt-1 tracking-tight truncate max-w-full px-0.5">{tab.label}</span>
               {isActive && (
-                <div className="absolute top-0 w-8 h-1 bg-amber-400 rounded-b-full shadow-sm shadow-amber-400/50" />
+                <div className="absolute top-0 w-6 sm:w-8 h-1 bg-[#FFD700] rounded-b-full shadow-sm shadow-[#FFD700]/50" />
               )}
             </button>
           );
